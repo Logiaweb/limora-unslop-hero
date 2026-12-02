@@ -1,0 +1,187 @@
+<!doctype html>
+<!--
+  limora-unslop-hero share reel: a worked example (the "Argo" deploy tool). Copy it to
+  limora-unslop-hero-reel/reel.html in the project, put the old hero's markup in #screen, and adapt.
+
+  How it works (the engine is ../video/reel.js + reel.css, injected by render.mjs):
+  - #screen is the hero exactly as it was (the "before"). Each step in REEL.steps adds its id to
+    #screen[data-done]; write that step's changes as CSS under [data-done~="<id>"]. Change values, not structure,
+    so everything tweens: positions (left/top/inset), sizes, colors, opacity.
+  - Hooks: data-flag="Label" (red tag during the opening scan, 3 to 5 of them), data-gone="<step>" (collapses away),
+    data-arrive="<step>" (fades in), data-reword="<step>" (two children: old text, new text), data-pop="<step>"
+    (pops in), data-reveal="<step>" (wipes open: the Limora hero image).
+  - Hide late elements from the very first frame in your own CSS (opacity: 0), as below for .rule, .thumbs, .proof.
+  - Options in window.REEL:
+      device: "studio" (Apple Studio Display style), "tablet" or "none"
+      listGap, centerList, standH, bottomSpace: spacing between the step pills, the screen and the stand
+      cameraMs, focusHold, stepHold, pace: rhythm (slower = smoother)
+      steps[].focus/zoom: optional camera push-in on a step (use sparingly)
+      outro: { focus, zoom, hover: [selectors], unzoomOnClick, hold }: the cursor moves over the hovers and clicks
+        the last one; with unzoomOnClick the camera pulls back right after the click, so a change it triggers
+        (like the second Limora scene wiping in) plays full screen
+      compare: false skips the before/after drag; endCard: false skips the end card; credit: "" hides the credit
+  - Always render stills first (render.mjs reel.html --stills auto --sheet), show them as a storyboard,
+    and render the MP4 only after the user approves it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>limora-unslop-hero reel</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&family=Forum&family=Karla:wght@400;500&family=DM+Serif+Display&family=Space+Grotesk:wght@600&family=Syne:wght@700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* 1. The hero as it was: a basic template site (stock photo, centered text, default blue). */
+.app { --lu-move: 1300ms; position: relative; width: 1600px; height: 900px; overflow: hidden; background-color: #0e0a08; color: #fff; font-family: "Open Sans", Arial, sans-serif; }
+.app a { color: inherit; text-decoration: none; }
+
+.app .media { position: absolute; left: 0; right: 0; top: 72px; bottom: 0; overflow: hidden; }
+.app .media > img, .app .media .scene, .app .media .scene img, .app .media .shade, .app .media .scrim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.app .media > img, .app .media .scene img { object-fit: cover; }
+.app .media .scene img { object-position: 35% 30%; }
+.app .media .shade { background-color: rgba(0, 0, 0, 0.45); }
+.app .media .scrim { opacity: 0; background: radial-gradient(ellipse 34% 26% at 86% 40%, rgba(14, 4, 10, 0.5), transparent 100%), linear-gradient(180deg, rgba(24, 6, 4, 0.36), rgba(24, 6, 4, 0.06) 42%, rgba(24, 6, 4, 0.6)); }
+
+.app .nav { position: absolute; left: 0; right: 0; top: 0; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background-color: #ffffff; color: #444444; z-index: 3; }
+.app .nav .logo { font-size: 22px; font-weight: 700; color: #1e73be; }
+.app .nav .logo [data-reword] > :last-child { font-family: "Forum", serif; font-weight: 400; font-size: 28px; letter-spacing: 0.3em; color: #ffffff; }
+.app .nav .right { display: flex; align-items: center; gap: 28px; font-size: 15px; }
+.app .nav .links { display: flex; align-items: center; }
+.app .nav .links [data-reword] { display: inline-grid; align-items: center; justify-items: end; }
+.app .nav .links > span > span { display: flex; align-items: center; gap: 28px; }
+.app .nav .cta [data-reword] { align-items: center; }
+.app .nav .links [data-reword] > :last-child { font-family: "Karla", sans-serif; font-size: 17px; color: #ffffff; }
+.app .nav .cta { display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 4px; background-color: #1e73be; color: #ffffff; font-weight: 700; }
+.app .nav .cta [data-reword] > :last-child { font-family: "Karla", sans-serif; font-weight: 500; font-size: 17px; }
+
+.app .head { position: absolute; left: 350px; top: 300px; width: 900px; margin: 0; font-size: 52px; line-height: 1.18; font-weight: 700; z-index: 2; }
+.app .head [data-reword] { display: grid; width: 100%; }
+.app .head [data-reword] > * { text-align: center; }
+.app .head [data-reword] > :last-child { font-family: "Forum", serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.035em; line-height: 0.98; }
+
+.app .sub { position: absolute; left: 460px; top: 470px; width: 680px; margin: 0; font-size: 19px; line-height: 1.55; color: #eeeeee; z-index: 2; }
+.app .sub [data-reword] { display: grid; width: 100%; }
+.app .sub [data-reword] > * { text-align: center; }
+.app .sub [data-reword] > :last-child { font-family: "Karla", sans-serif; font-size: 20px; line-height: 1.38; color: rgba(255, 255, 255, 0.85); }
+.app .sub [data-reword] > :last-child b { font-weight: 500; color: #ffffff; }
+
+.app .learn { position: absolute; left: 720px; top: 580px; width: 160px; height: 52px; display: grid; place-items: center; border-radius: 4px; background-color: #1e73be; font-weight: 700; font-size: 16px; z-index: 2; }
+
+.app .rule { position: absolute; left: 32px; right: 32px; top: 450px; height: 1px; background-color: rgba(255, 255, 255, 0.24); z-index: 2; }
+.app .thumbs { position: absolute; right: 32px; top: 472px; display: flex; gap: 4px; padding: 3px; border-radius: 12px; z-index: 2; }
+.app .thumbs img { display: block; width: 76px; height: 50px; object-fit: cover; border-radius: 8px; border: 1px solid transparent; opacity: 0.6; }
+.app .thumbs img:first-child { border-color: #ffffff; }
+
+.app .proof { position: absolute; left: 32px; right: 32px; bottom: 0; height: 80px; display: flex; align-items: center; gap: 44px; border-top: 1px solid rgba(255, 255, 255, 0.22); z-index: 2; }
+.app .proof .label { flex: none; font-family: "Karla", sans-serif; font-weight: 500; font-size: 15px; color: rgba(255, 255, 255, 0.86); }
+.app .proof .logos { flex: 1; display: flex; align-items: center; justify-content: space-between; }
+.app .proof .logos span { display: inline-flex; align-items: center; gap: 7px; font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.8); white-space: nowrap; }
+
+/* Invisible anchor for the one camera push-in: the carousel and the hero around it */
+.app .focus-outro { position: absolute; left: 640px; top: 170px; width: 940px; height: 560px; pointer-events: none; }
+
+/* Second scene for the carousel click: wipes in from the right when its thumbnail is picked */
+.app .media .scene2 { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 0 0 100%); transition: clip-path 1.6s cubic-bezier(0.76, 0, 0.24, 1) 1.15s !important; }
+.app .media .scene2 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 35%; transform: scale(1.14); }
+.app:has(.thumbs img:nth-child(2).is-picked) .media .scene2 { clip-path: inset(0); }
+.app:has(.thumbs img:nth-child(2).is-picked) .media .scene2 img { transform: scale(1); transition-delay: 1.15s !important; }
+.app:has(.thumbs img.is-picked) .thumbs img:first-child { border-color: transparent; opacity: 0.6; }
+.app .thumbs img.is-picked { border-color: #ffffff; opacity: 1; }
+.app .thumbs img.is-press { transform: scale(0.94); }
+
+/* 3. Outro states the cursor triggers */
+.app .thumbs img.is-hover { opacity: 1; border-color: #ffffff; transform: translateY(-3px); }
+.app .nav .cta.is-hover { background-color: #f1e6df; }
+.app .nav .cta.is-press { transform: scale(0.96); }
+
+/* Hidden from the very first frame; the engine fades them in at their step */
+.app .rule, .app .thumbs img, .app .proof { opacity: 0; }
+
+/* 2. The steps. Each one adds a word to #screen[data-done]. Values change, structure stays. */
+[data-done~="imagery"] .media .shade { opacity: 0; }
+[data-done~="imagery"] .media .scrim { opacity: 1; }
+
+[data-done~="layout"] .media { top: 0; }
+[data-done~="layout"] .nav { background-color: rgba(255, 255, 255, 0); }
+[data-done~="layout"] .head { left: 40px; top: 590px; width: 1120px; font-size: 108px; }
+[data-done~="layout"] .head [data-reword] > :last-child { text-align: left; }
+[data-done~="layout"] .sub { left: 1190px; top: 318px; width: 378px; }
+[data-done~="layout"] .sub { animation: sub-hop 1.5s cubic-bezier(0.5, 0, 0.15, 1) both; }
+@keyframes sub-hop { 0% { opacity: 1; } 18% { opacity: 0; } 70% { opacity: 0; } 100% { opacity: 1; } }
+[data-done~="layout"] .sub [data-reword] > :last-child { text-align: left; }
+
+[data-done~="action"] .nav .cta { background-color: #ffffff; color: #180604; border-radius: 26px; height: 46px; padding: 0 22px; }
+</style>
+<script>
+window.REEL = {
+  size: [1440, 1080],
+  screen: [1600, 900],
+  device: "studio",
+  listGap: 64,
+  centerList: true,  // same space above and below the step pills       // more room between the step pills and the screen
+  standH: 64,        // visible stand under the screen (it still runs to the bottom edge)
+  bottomSpace: 0,    // no credit line, so no space kept for it
+  cameraMs: 1250,
+  focusHold: 2.7,
+  stepHold: 1.5,
+  credit: "",
+  pace: 1,
+  steps: [
+    { id: "copy", label: "Message", count: 2 },
+    { id: "imagery", label: "Image", count: 1 },
+    { id: "action", label: "One CTA", count: 2 },
+    { id: "layout", label: "Layout", count: 3 },
+    { id: "proof", label: "Proof", count: 7 },
+    { id: "scenes", label: "Polish", count: 4 },
+  ],
+  compare: false,
+  outro: { focus: ".focus-outro", zoom: 1.45, hover: [".thumbs img:nth-child(3)", ".thumbs img:nth-child(2)"], unzoomOnClick: true, hold: 3.4 },
+  endCard: false,
+  end: { title: 'Rebuilt with <span>limora-unslop-hero</span>', line: "Free Claude skill · images drawn with Limora AI" },
+};
+</script>
+</head>
+<body>
+<div id="screen" class="app">
+  <span class="focus-outro" aria-hidden="true"></span>
+  <div class="media" data-flag="Generic stock photo">
+    <img src="assets/stock.jpg" alt="">
+    <div class="shade"></div>
+    <div class="scene" data-reveal="imagery"><img src="assets/poseidon.jpg" alt=""></div>
+    <div class="scene2"><img src="assets/medusa.jpg" alt=""></div>
+    <div class="scrim"></div>
+  </div>
+
+  <header class="nav">
+    <a class="logo" href="#"><span data-reword="layout"><span>Argo</span><span>ARGO</span></span></a>
+    <div class="right">
+      <span class="links"><span data-reword="layout"><span><a href="#">Home</a><a href="#">Services</a><a href="#">About</a><a href="#">Blog</a></span><span><a href="#">Product</a><a href="#">Pricing</a><a href="#">Docs</a></span></span></span>
+      <a class="cta" href="#"><span data-reword="action"><span>Contact Us</span><span>Start free trial</span></span></a>
+    </div>
+  </header>
+
+  <h1 class="head" data-flag="Headline says nothing"><span data-reword="copy"><span>Fast and Reliable Deployments for Your Business</span><span>Releases that<br>stand for years</span></span></h1>
+  <p class="sub"><span data-reword="copy"><span>We help teams deploy their web applications quickly and easily, with the tools and support you need to grow.</span><span><b>Argo is the deploy platform for small product teams.</b> Every change is previewed and checked before it ships, and rolls back in one click.</span></span></p>
+  <a class="learn" href="#" data-gone="action" data-flag="Vague button">Learn More</a>
+
+  <span class="rule" data-arrive="layout"></span>
+  <div class="thumbs">
+    <img data-pop="scenes" src="assets/poseidon-thumb.jpg" alt="">
+    <img data-pop="scenes" src="assets/medusa-thumb.jpg" alt="">
+    <img data-pop="scenes" src="assets/laocoon-thumb.jpg" alt="">
+    <img data-pop="scenes" src="assets/parthenon-red-thumb.jpg" alt="">
+  </div>
+
+  <div class="proof" data-arrive="proof">
+    <span class="label">Trusted by 1,200 product teams</span>
+    <div class="logos">
+      <span style='font-family:"Space Grotesk",sans-serif;font-weight:600;letter-spacing:-0.02em'>◆ Kitebase</span>
+      <span style='font-family:"DM Serif Display",serif;font-size:24px'>Halcyon</span>
+      <span style='font-family:"IBM Plex Mono",monospace;letter-spacing:0.08em;font-size:18px'>FIELDNOTE</span>
+      <span style='font-family:"Syne",sans-serif;font-weight:700'>≈ Tidewater</span>
+      <span style='font-family:"Space Grotesk",sans-serif;font-weight:600;letter-spacing:-0.03em'>● paperline</span>
+      <span style='font-family:"DM Serif Display",serif;font-style:italic;font-size:24px'>Quarry</span>
+      <span style='font-family:"Syne",sans-serif;font-weight:700;letter-spacing:0.06em;font-size:18px'>○ ORBIT LABS</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>
