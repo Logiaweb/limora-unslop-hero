@@ -61,6 +61,7 @@
   view.appendChild(canvas); device.appendChild(view); rig.append(device, badge);
   if (cfg.device === "studio") device.appendChild(make("span", "lu-foot"));
   stage.append(list, note, rig, credit, end);
+  if (cfg.hideList) list.style.display = "none"; // REEL.hideList: no step pills (clean version for an editor or a demo)
 
   // ---------- layout ----------
   let k = 1, devBox = null;

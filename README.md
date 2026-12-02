@@ -2,7 +2,7 @@
 
 ![A basic stock-photo hero before and after limora-unslop-hero](docs/before-after.jpg)
 
-**[See it in action](https://limora-unslop-hero.vercel.app)**
+**[See it in action](https://adrien-ninet.com/hero-unslop)**
 
 Your hero section has about 50 milliseconds to make an impression and five seconds to explain what you do. Most heroes waste both. A stock photo of someone typing on a laptop, a headline that could sell anything, and a "Learn More" button that asks the visitor to do the work.
 
